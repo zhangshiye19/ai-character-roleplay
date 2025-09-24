@@ -210,7 +210,7 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
   return (
     <div className={cn('flex flex-col h-full', className)}>
       {/* 消息列表 */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto px-4">
         {loadingConversation ? (
           <div className="flex items-center justify-center h-full">
             <Loading text="加载对话中..." />
