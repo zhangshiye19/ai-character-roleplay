@@ -39,6 +39,8 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
     propConversationId
   );
   const [loadingConversation, setLoadingConversation] = useState(false);
+  const [streamingMessage, setStreamingMessage] = useState<string>('');
+  const [isStreaming, setIsStreaming] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // 滚动到底部
@@ -111,7 +113,7 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
   };
 
   const handleSendMessage = async (message: string) => {
-    if (isLoading || !character) return;
+    if (isLoading || isStreaming || !character) return;
 
     // 添加用户消息到界面
     const userMessage: Message = {
@@ -122,10 +124,12 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
     };
     setMessages((prev) => [...prev, userMessage]);
     setIsLoading(true);
+    setIsStreaming(true);
+    setStreamingMessage('');
     setError(null);
 
     try {
-      const response = await fetch('/api/chat', {
+      const response = await fetch('/api/chat/stream', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -141,30 +145,65 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
         throw new Error('Failed to send message');
       }
 
-      const data = await response.json();
-
-      // 更新对话ID
-      if (!conversationId) {
-        setConversationId(data.conversationId);
-        onConversationCreated?.(data.conversationId);
+      const reader = response.body?.getReader();
+      if (!reader) {
+        throw new Error('No response body');
       }
 
-      // 添加AI回复
-      const aiMessage: Message = {
-        id: `ai-${Date.now()}`,
-        content: data.response,
-        role: 'ASSISTANT',
-        createdAt: new Date(),
-      };
+      const decoder = new TextDecoder();
+      let fullResponse = '';
 
-      setMessages((prev) => [...prev, aiMessage]);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+
+              if (data.type === 'conversation') {
+                // 更新对话ID
+                if (!conversationId) {
+                  setConversationId(data.conversationId);
+                  onConversationCreated?.(data.conversationId);
+                }
+              } else if (data.type === 'content') {
+                // 更新流式内容
+                fullResponse += data.content;
+                setStreamingMessage(fullResponse);
+              } else if (data.type === 'end') {
+                // 流式传输结束
+                const aiMessage: Message = {
+                  id: `ai-${Date.now()}`,
+                  content: data.fullResponse,
+                  role: 'ASSISTANT',
+                  createdAt: new Date(),
+                };
+                setMessages((prev) => [...prev, aiMessage]);
+                setStreamingMessage('');
+                break;
+              } else if (data.type === 'error') {
+                throw new Error(data.error);
+              }
+            } catch (parseError) {
+              console.error('Failed to parse SSE data:', parseError);
+            }
+          }
+        }
+      }
     } catch (error) {
       console.error('Failed to send message:', error);
       setError('发送消息失败，请重试');
       // 移除临时用户消息
       setMessages((prev) => prev.filter((msg) => msg.id !== userMessage.id));
+      setStreamingMessage('');
     } finally {
       setIsLoading(false);
+      setIsStreaming(false);
     }
   };
 
@@ -212,7 +251,19 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
                 character={character}
               />
             ))}
-            {isLoading && (
+            {isStreaming && streamingMessage && (
+              <ChatMessage
+                key="streaming"
+                message={{
+                  id: 'streaming',
+                  content: streamingMessage,
+                  role: 'ASSISTANT',
+                  createdAt: new Date(),
+                }}
+                character={character}
+              />
+            )}
+            {isLoading && !isStreaming && (
               <div className="flex justify-center p-4">
                 <Loading text={`${character.name} 正在思考...`} />
               </div>
@@ -237,7 +288,7 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
       <div className="border-t">
         <ChatInput
           onSendMessage={handleSendMessage}
-          disabled={isLoading || !character}
+          disabled={isLoading || isStreaming || !character}
           placeholder={
             character ? `与 ${character.name} 对话...` : '请先选择一个角色'
           }

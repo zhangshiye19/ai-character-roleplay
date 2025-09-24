@@ -96,6 +96,58 @@ ${character.personality}
     }
   }
 
+  async *generateStreamResponse(
+    character: CharacterPrompt,
+    messages: ChatMessage[],
+    userMessage: string
+  ): AsyncGenerator<string, void, unknown> {
+    try {
+      const systemPrompt = this.createSystemPrompt(character);
+
+      const chatMessages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] =
+        [
+          { role: 'system', content: systemPrompt },
+          ...messages.map((msg) => ({
+            role: msg.role as 'user' | 'assistant',
+            content: msg.content,
+          })),
+          { role: 'user', content: userMessage },
+        ];
+
+      const stream = await openai.chat.completions.create({
+        model: 'moonshot-v1-8k',
+        messages: chatMessages,
+        max_tokens: 500,
+        temperature: 0.8,
+        stream: true,
+      });
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content;
+        if (content) {
+          yield content;
+        }
+      }
+    } catch (error) {
+      console.error('OpenAI Stream API Error:', error);
+
+      // 返回错误信息
+      if (
+        error instanceof Error &&
+        (error.message.includes('API key') || error.message.includes('401'))
+      ) {
+        yield '抱歉，AI服务暂时不可用，请检查API密钥配置。';
+      } else if (
+        error instanceof Error &&
+        (error.message.includes('quota') || error.message.includes('429'))
+      ) {
+        yield '抱歉，AI服务使用量已达上限，请稍后再试。';
+      } else {
+        yield `抱歉，我现在有些困惑，无法很好地回答你的问题。请稍后再试，或者换个话题聊聊？`;
+      }
+    }
+  }
+
   async generateConversationTitle(messages: ChatMessage[]): Promise<string> {
     try {
       const recentMessages = messages.slice(-6); // 取最近6条消息
