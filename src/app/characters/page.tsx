@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import {
   Card,
   CardHeader,
@@ -6,37 +9,72 @@ import {
   CardContent,
   Button,
   PageLayout,
+  Loading,
+  ErrorMessage,
 } from '@/components/ui';
 import Link from 'next/link';
 import Image from 'next/image';
 
-// 临时的静态数据，用于演示
-const mockCharacters = [
-  {
-    id: '1',
-    name: '哈利·波特',
-    description: '霍格沃茨魔法学校的学生，著名的"大难不死的男孩"',
-    category: 'fictional',
-    avatar: '/avatars/harry-potter.jpg',
-  },
-  {
-    id: '2',
-    name: '苏格拉底',
-    description: '古希腊哲学家，西方哲学的奠基人之一',
-    category: 'philosopher',
-    avatar: '/avatars/socrates.jpg',
-  },
-  {
-    id: '3',
-    name: '爱因斯坦',
-    description: '20世纪最伟大的物理学家，相对论的提出者',
-    category: 'scientist',
-    avatar: '/avatars/einstein.jpg',
-  },
-];
+interface Character {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  avatar: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export default function CharactersPage() {
-  const characters = mockCharacters;
+  const [characters, setCharacters] = useState<Character[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCharacters();
+  }, []);
+
+  const loadCharacters = async () => {
+    try {
+      setLoading(true);
+      const response = await fetch('/api/characters');
+      if (!response.ok) {
+        throw new Error('Failed to load characters');
+      }
+      const data = await response.json();
+      setCharacters(data.characters);
+    } catch (error) {
+      console.error('Failed to load characters:', error);
+      setError('加载角色失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <PageLayout title="角色列表" description="选择一个角色开始对话">
+        <div className="flex justify-center items-center h-64">
+          <Loading text="加载角色中..." />
+        </div>
+      </PageLayout>
+    );
+  }
+
+  if (error) {
+    return (
+      <PageLayout title="角色列表" description="选择一个角色开始对话">
+        <div className="max-w-md mx-auto">
+          <ErrorMessage
+            title="加载失败"
+            message={error}
+            onRetry={loadCharacters}
+          />
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout title="角色列表" description="选择一个角色开始对话">
