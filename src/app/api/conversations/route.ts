@@ -45,6 +45,35 @@ export async function GET(request: NextRequest) {
   }
 }
 
+export async function PUT(request: NextRequest) {
+  try {
+    const { conversationId, title } = await request.json();
+
+    if (!conversationId || !title) {
+      return NextResponse.json(
+        { success: false, error: 'Missing conversation ID or title' },
+        { status: 400 }
+      );
+    }
+
+    const updatedConversation = await conversationService.update(
+      conversationId,
+      { title }
+    );
+
+    return NextResponse.json({
+      success: true,
+      conversation: updatedConversation,
+    });
+  } catch (error) {
+    console.error('Failed to update conversation:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to update conversation' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   try {
     const { conversationId } = await request.json();

@@ -7,6 +7,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   TrashIcon,
+  PencilIcon,
 } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -57,6 +58,8 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
       conversationId: string;
     } | null>(null);
     const [deleting, setDeleting] = useState<string | null>(null);
+    const [editing, setEditing] = useState<string | null>(null);
+    const [editingTitle, setEditingTitle] = useState<string>('');
 
     useEffect(() => {
       loadConversations();
@@ -96,6 +99,60 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
         y: e.clientY,
         conversationId,
       });
+    };
+
+    const handleRenameConversation = (conversationId: string) => {
+      const conversation = conversations.find(
+        (conv) => conv.id === conversationId
+      );
+      if (conversation) {
+        setEditing(conversationId);
+        setEditingTitle(conversation.title);
+        setContextMenu(null);
+      }
+    };
+
+    const handleSaveRename = async (conversationId: string) => {
+      if (!editingTitle.trim()) {
+        setEditing(null);
+        return;
+      }
+
+      try {
+        const response = await fetch('/api/conversations', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            conversationId,
+            title: editingTitle.trim(),
+          }),
+        });
+
+        if (response.ok) {
+          // 更新本地状态
+          setConversations((prev) =>
+            prev.map((conv) =>
+              conv.id === conversationId
+                ? { ...conv, title: editingTitle.trim() }
+                : conv
+            )
+          );
+        } else {
+          console.error('Failed to rename conversation');
+        }
+      } catch (error) {
+        console.error('Failed to rename conversation:', error);
+      } finally {
+        setEditing(null);
+        setEditingTitle('');
+      }
+    };
+
+    const handleCancelRename = () => {
+      setEditing(null);
+      setEditingTitle('');
     };
 
     const handleDeleteConversation = async (conversationId: string) => {
@@ -221,41 +278,79 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
             <div className="p-2 space-y-1">
               {conversations.map((conversation) => (
                 <div key={conversation.id} className="relative">
-                  <button
-                    onClick={() => onConversationSelect(conversation.id)}
-                    onContextMenu={(e) => handleContextMenu(e, conversation.id)}
-                    disabled={deleting === conversation.id}
-                    className={cn(
-                      'w-full text-left p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
-                      selectedConversationId === conversation.id &&
-                        'bg-gray-100 dark:bg-gray-800',
-                      deleting === conversation.id &&
-                        'opacity-50 cursor-not-allowed'
-                    )}
-                  >
-                    <div className="flex items-start space-x-3">
-                      <div className="flex-shrink-0">
-                        <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
-                          <span className="text-xs font-medium text-blue-600 dark:text-blue-300">
-                            {conversation.character.name.charAt(0)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">
-                          {conversation.title}
-                        </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          {formatTime(conversation.updatedAt)}
-                        </p>
-                      </div>
-                      {deleting === conversation.id && (
+                  {editing === conversation.id ? (
+                    // 编辑模式
+                    <div className="p-3 rounded-lg bg-gray-100 dark:bg-gray-800">
+                      <div className="flex items-start space-x-3">
                         <div className="flex-shrink-0">
-                          <Loading size="sm" />
+                          <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                            <span className="text-xs font-medium text-blue-600 dark:text-blue-300">
+                              {conversation.character.name.charAt(0)}
+                            </span>
+                          </div>
                         </div>
-                      )}
+                        <div className="flex-1 min-w-0">
+                          <input
+                            type="text"
+                            value={editingTitle}
+                            onChange={(e) => setEditingTitle(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveRename(conversation.id);
+                              } else if (e.key === 'Escape') {
+                                handleCancelRename();
+                              }
+                            }}
+                            onBlur={() => handleSaveRename(conversation.id)}
+                            className="w-full text-sm font-medium bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            autoFocus
+                          />
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                            {formatTime(conversation.updatedAt)}
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  </button>
+                  ) : (
+                    // 正常显示模式
+                    <button
+                      onClick={() => onConversationSelect(conversation.id)}
+                      onContextMenu={(e) =>
+                        handleContextMenu(e, conversation.id)
+                      }
+                      disabled={deleting === conversation.id}
+                      className={cn(
+                        'w-full text-left p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
+                        selectedConversationId === conversation.id &&
+                          'bg-gray-100 dark:bg-gray-800',
+                        deleting === conversation.id &&
+                          'opacity-50 cursor-not-allowed'
+                      )}
+                    >
+                      <div className="flex items-start space-x-3">
+                        <div className="flex-shrink-0">
+                          <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                            <span className="text-xs font-medium text-blue-600 dark:text-blue-300">
+                              {conversation.character.name.charAt(0)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">
+                            {conversation.title}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {formatTime(conversation.updatedAt)}
+                          </p>
+                        </div>
+                        {deleting === conversation.id && (
+                          <div className="flex-shrink-0">
+                            <Loading size="sm" />
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -271,6 +366,15 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
               top: contextMenu.y,
             }}
           >
+            <button
+              onClick={() =>
+                handleRenameConversation(contextMenu.conversationId)
+              }
+              className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center space-x-2"
+            >
+              <PencilIcon className="h-4 w-4" />
+              <span>重命名</span>
+            </button>
             <button
               onClick={() =>
                 handleDeleteConversation(contextMenu.conversationId)
