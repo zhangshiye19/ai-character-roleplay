@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { Header } from './Header';
-import { Footer } from './Footer';
 import { Sidebar } from './Sidebar';
 import { ErrorBoundary } from './ErrorBoundary';
 import { useAppStore } from '@/stores/useAppStore';
@@ -11,14 +10,12 @@ import { cn } from '@/lib/utils';
 interface LayoutProps {
   children: React.ReactNode;
   showSidebar?: boolean;
-  showFooter?: boolean;
   className?: string;
 }
 
 const Layout: React.FC<LayoutProps> = ({
   children,
   showSidebar = true,
-  showFooter = true,
   className,
 }) => {
   const { isSidebarOpen } = useAppStore();
@@ -44,9 +41,6 @@ const Layout: React.FC<LayoutProps> = ({
             <div className="container mx-auto px-4 py-6">{children}</div>
           </main>
         </div>
-
-        {/* 底部 */}
-        {showFooter && <Footer />}
       </ErrorBoundary>
     </div>
   );

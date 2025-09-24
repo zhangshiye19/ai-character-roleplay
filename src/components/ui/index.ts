@@ -17,6 +17,5 @@ export { ErrorBoundary, ErrorMessage } from './ErrorBoundary';
 
 // 布局组件
 export { Header } from './Header';
-export { Footer } from './Footer';
 export { Sidebar } from './Sidebar';
 export { Layout, PageLayout, Container } from './Layout';

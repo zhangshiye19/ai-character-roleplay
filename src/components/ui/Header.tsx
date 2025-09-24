@@ -66,14 +66,6 @@ const Header: React.FC<HeaderProps> = ({ className }) => {
               >
                 聊天
               </Link>
-              {user && (
-                <Link
-                  href="/profile"
-                  className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  个人中心
-                </Link>
-              )}
             </nav>
           </div>
 

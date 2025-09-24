@@ -1,0 +1,185 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { ChatMessage } from './ChatMessage';
+import { ChatInput } from './ChatInput';
+import { Loading, ErrorMessage } from '@/components/ui';
+import { cn } from '@/lib/utils';
+
+interface Message {
+  id: string;
+  content: string;
+  role: 'USER' | 'ASSISTANT';
+  createdAt: Date;
+}
+
+interface Character {
+  id: string;
+  name: string;
+  avatar?: string;
+}
+
+interface SimpleChatWindowProps {
+  character: Character | null;
+  className?: string;
+}
+
+export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
+  character,
+  className,
+}) => {
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | undefined>();
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // 滚动到底部
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+
+  // 当角色改变时重置对话
+  useEffect(() => {
+    if (character) {
+      setMessages([]);
+      setConversationId(undefined);
+      setError(null);
+    }
+  }, [character?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSendMessage = async (message: string) => {
+    if (isLoading || !character) return;
+
+    // 添加用户消息到界面
+    const userMessage: Message = {
+      id: `temp-${Date.now()}`,
+      content: message,
+      role: 'USER',
+      createdAt: new Date(),
+    };
+    setMessages((prev) => [...prev, userMessage]);
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          characterId: character.id,
+          message,
+          conversationId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to send message');
+      }
+
+      const data = await response.json();
+
+      // 更新对话ID
+      if (!conversationId) {
+        setConversationId(data.conversationId);
+      }
+
+      // 添加AI回复
+      const aiMessage: Message = {
+        id: `ai-${Date.now()}`,
+        content: data.response,
+        role: 'ASSISTANT',
+        createdAt: new Date(),
+      };
+
+      setMessages((prev) => [...prev, aiMessage]);
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      setError('发送消息失败，请重试');
+      // 移除临时用户消息
+      setMessages((prev) => prev.filter((msg) => msg.id !== userMessage.id));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className={cn('flex flex-col h-full', className)}>
+      {/* 消息列表 */}
+      <div className="flex-1 overflow-y-auto">
+        {messages.length === 0 && character ? (
+          <div className="flex items-center justify-center h-full text-center p-8">
+            <div>
+              <div className="h-16 w-16 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center mx-auto mb-4">
+                <span className="text-2xl font-bold text-blue-600 dark:text-blue-300">
+                  {character.name.charAt(0)}
+                </span>
+              </div>
+              <h3 className="text-lg font-semibold mb-2">
+                与 {character.name} 对话
+              </h3>
+              <p className="text-muted-foreground">
+                你好！我是 {character.name}，有什么想聊的吗？
+              </p>
+            </div>
+          </div>
+        ) : !character ? (
+          <div className="flex items-center justify-center h-full text-center p-8">
+            <div>
+              <h3 className="text-lg font-semibold mb-2">
+                选择一个角色开始对话
+              </h3>
+              <p className="text-muted-foreground">
+                从上方选择一个角色，然后开始你的AI角色扮演之旅
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {messages.map((message) => (
+              <ChatMessage
+                key={message.id}
+                message={message}
+                character={character}
+              />
+            ))}
+            {isLoading && (
+              <div className="flex justify-center p-4">
+                <Loading text={`${character.name} 正在思考...`} />
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+        )}
+      </div>
+
+      {/* 错误提示 */}
+      {error && (
+        <div className="px-4 pb-2">
+          <ErrorMessage
+            message={error}
+            onRetry={() => setError(null)}
+            className="text-sm"
+          />
+        </div>
+      )}
+
+      {/* 输入框 */}
+      <div className="border-t">
+        <ChatInput
+          onSendMessage={handleSendMessage}
+          disabled={isLoading || !character}
+          placeholder={
+            character ? `与 ${character.name} 对话...` : '请先选择一个角色'
+          }
+        />
+      </div>
+    </div>
+  );
+};

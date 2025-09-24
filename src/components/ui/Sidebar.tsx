@@ -27,12 +27,6 @@ const Sidebar: React.FC<SidebarProps> = ({ className }) => {
     { name: '首页', href: '/', icon: HomeIcon },
     { name: '角色', href: '/characters', icon: UserGroupIcon },
     { name: '聊天', href: '/chat', icon: ChatBubbleLeftRightIcon },
-    ...(user
-      ? [
-          { name: '个人中心', href: '/profile', icon: UserIcon },
-          { name: '设置', href: '/settings', icon: Cog6ToothIcon },
-        ]
-      : []),
   ];
 
   return (

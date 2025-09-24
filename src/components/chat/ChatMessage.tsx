@@ -35,19 +35,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     >
       {/* 头像 */}
       <div className="flex-shrink-0">
-        <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
+        <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
           {isUser ? (
-            <span className="text-primary font-medium">你</span>
-          ) : character?.avatar ? (
-            <Image
-              src={character.avatar}
-              alt={character.name}
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-full object-cover"
-            />
+            <span className="text-blue-600 dark:text-blue-300 font-medium">
+              你
+            </span>
           ) : (
-            <span className="text-primary font-medium">
+            <span className="text-blue-600 dark:text-blue-300 font-medium">
               {character?.name?.charAt(0) || 'AI'}
             </span>
           )}
