@@ -215,7 +215,7 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
               variant="ghost"
               size="sm"
               onClick={() => setIsCollapsed(false)}
-              className="w-full h-8 p-0"
+              className="w-full h-8 p-0 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-md transition-all duration-200"
             >
               <ChevronRightIcon className="h-4 w-4" />
             </Button>
@@ -225,7 +225,7 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
               variant="ghost"
               size="sm"
               onClick={onNewChat}
-              className="w-full h-8 p-0"
+              className="w-full h-8 p-0 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:shadow-md transition-all duration-200"
             >
               <PlusIcon className="h-4 w-4" />
             </Button>
@@ -249,14 +249,14 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
               variant="ghost"
               size="sm"
               onClick={() => setIsCollapsed(true)}
-              className="h-6 w-6 p-0"
+              className="h-6 w-6 p-0 hover:bg-gray-100 dark:hover:bg-gray-800 hover:shadow-md transition-all duration-200"
             >
               <ChevronLeftIcon className="h-3 w-3" />
             </Button>
           </div>
           <Button
             onClick={onNewChat}
-            className="w-full justify-start"
+            className="w-full justify-start hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-300 dark:hover:border-blue-700 transition-all duration-200 hover:shadow-md"
             variant="outline"
           >
             <PlusIcon className="h-4 w-4 mr-2" />

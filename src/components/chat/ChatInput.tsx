@@ -55,8 +55,9 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           onClick={handleVoiceRecord}
           disabled={disabled}
           className={cn(
-            'flex-shrink-0',
-            isRecording && 'bg-red-500 text-white recording-pulse'
+            'flex-shrink-0 hover:bg-gray-50 dark:hover:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600 hover:shadow-md transition-all duration-200',
+            isRecording &&
+              'bg-red-500 text-white recording-pulse hover:bg-red-600'
           )}
         >
           <MicrophoneIcon className="h-4 w-4" />
@@ -80,7 +81,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           type="submit"
           disabled={disabled || !message.trim()}
           size="sm"
-          className="flex-shrink-0"
+          className="flex-shrink-0 hover:bg-blue-600 hover:shadow-lg hover:scale-105 transition-all duration-200 disabled:hover:scale-100 disabled:hover:shadow-none"
         >
           <PaperAirplaneIcon className="h-4 w-4" />
         </Button>
