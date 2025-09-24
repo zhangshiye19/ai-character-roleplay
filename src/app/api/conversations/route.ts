@@ -44,3 +44,29 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const { conversationId } = await request.json();
+
+    if (!conversationId) {
+      return NextResponse.json(
+        { success: false, error: 'Missing conversation ID' },
+        { status: 400 }
+      );
+    }
+
+    await conversationService.delete(conversationId);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Conversation deleted successfully',
+    });
+  } catch (error) {
+    console.error('Failed to delete conversation:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to delete conversation' },
+      { status: 500 }
+    );
+  }
+}

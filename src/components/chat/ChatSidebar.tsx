@@ -4,9 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { Button, Loading } from '@/components/ui';
 import {
   PlusIcon,
-  ChatBubbleLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
@@ -28,6 +28,7 @@ interface ChatSidebarProps {
   selectedConversationId?: string;
   onConversationSelect: (conversationId: string) => void;
   onNewChat: () => void;
+  onConversationDeleted?: (conversationId: string) => void;
   className?: string;
 }
 
@@ -37,12 +38,25 @@ export interface ChatSidebarRef {
 
 export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
   (
-    { selectedConversationId, onConversationSelect, onNewChat, className },
+    {
+      selectedConversationId,
+      onConversationSelect,
+      onNewChat,
+      onConversationDeleted,
+      className,
+    },
     ref
   ) => {
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [loading, setLoading] = useState(true);
     const [isCollapsed, setIsCollapsed] = useState(false);
+    const [contextMenu, setContextMenu] = useState<{
+      show: boolean;
+      x: number;
+      y: number;
+      conversationId: string;
+    } | null>(null);
+    const [deleting, setDeleting] = useState<string | null>(null);
 
     useEffect(() => {
       loadConversations();
@@ -73,6 +87,63 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
         locale: zhCN,
       });
     };
+
+    const handleContextMenu = (e: React.MouseEvent, conversationId: string) => {
+      e.preventDefault();
+      setContextMenu({
+        show: true,
+        x: e.clientX,
+        y: e.clientY,
+        conversationId,
+      });
+    };
+
+    const handleDeleteConversation = async (conversationId: string) => {
+      if (deleting) return;
+
+      setDeleting(conversationId);
+      setContextMenu(null);
+
+      try {
+        const response = await fetch('/api/conversations', {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ conversationId }),
+        });
+
+        if (response.ok) {
+          // 从列表中移除对话
+          setConversations((prev) =>
+            prev.filter((conv) => conv.id !== conversationId)
+          );
+
+          // 如果删除的是当前选中的对话，通知父组件
+          if (selectedConversationId === conversationId) {
+            onConversationDeleted?.(conversationId);
+          }
+        } else {
+          console.error('Failed to delete conversation');
+        }
+      } catch (error) {
+        console.error('Failed to delete conversation:', error);
+      } finally {
+        setDeleting(null);
+      }
+    };
+
+    // 点击其他地方关闭右键菜单
+    useEffect(() => {
+      const handleClickOutside = () => {
+        setContextMenu(null);
+      };
+
+      if (contextMenu?.show) {
+        document.addEventListener('click', handleClickOutside);
+        return () => document.removeEventListener('click', handleClickOutside);
+      }
+    }, [contextMenu]);
 
     if (isCollapsed) {
       return (
@@ -149,37 +220,68 @@ export const ChatSidebar = React.forwardRef<ChatSidebarRef, ChatSidebarProps>(
           ) : (
             <div className="p-2 space-y-1">
               {conversations.map((conversation) => (
-                <button
-                  key={conversation.id}
-                  onClick={() => onConversationSelect(conversation.id)}
-                  className={cn(
-                    'w-full text-left p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
-                    selectedConversationId === conversation.id &&
-                      'bg-gray-100 dark:bg-gray-800'
-                  )}
-                >
-                  <div className="flex items-start space-x-3">
-                    <div className="flex-shrink-0">
-                      <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
-                        <span className="text-xs font-medium text-blue-600 dark:text-blue-300">
-                          {conversation.character.name.charAt(0)}
-                        </span>
+                <div key={conversation.id} className="relative">
+                  <button
+                    onClick={() => onConversationSelect(conversation.id)}
+                    onContextMenu={(e) => handleContextMenu(e, conversation.id)}
+                    disabled={deleting === conversation.id}
+                    className={cn(
+                      'w-full text-left p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors',
+                      selectedConversationId === conversation.id &&
+                        'bg-gray-100 dark:bg-gray-800',
+                      deleting === conversation.id &&
+                        'opacity-50 cursor-not-allowed'
+                    )}
+                  >
+                    <div className="flex items-start space-x-3">
+                      <div className="flex-shrink-0">
+                        <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
+                          <span className="text-xs font-medium text-blue-600 dark:text-blue-300">
+                            {conversation.character.name.charAt(0)}
+                          </span>
+                        </div>
                       </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">
+                          {conversation.title}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          {formatTime(conversation.updatedAt)}
+                        </p>
+                      </div>
+                      {deleting === conversation.id && (
+                        <div className="flex-shrink-0">
+                          <Loading size="sm" />
+                        </div>
+                      )}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm text-gray-900 dark:text-gray-100 truncate">
-                        {conversation.title}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {formatTime(conversation.updatedAt)}
-                      </p>
-                    </div>
-                  </div>
-                </button>
+                  </button>
+                </div>
               ))}
             </div>
           )}
         </div>
+
+        {/* 右键菜单 */}
+        {contextMenu?.show && (
+          <div
+            className="fixed z-50 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg py-1 min-w-[120px]"
+            style={{
+              left: contextMenu.x,
+              top: contextMenu.y,
+            }}
+          >
+            <button
+              onClick={() =>
+                handleDeleteConversation(contextMenu.conversationId)
+              }
+              className="w-full text-left px-3 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center space-x-2"
+            >
+              <TrashIcon className="h-4 w-4" />
+              <span>删除对话</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }

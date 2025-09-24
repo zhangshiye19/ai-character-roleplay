@@ -48,6 +48,14 @@ export default function Home() {
     sidebarRef.current?.refreshConversations();
   };
 
+  const handleConversationDeleted = (conversationId: string) => {
+    // 如果删除的是当前选中的对话，重置状态
+    if (selectedConversationId === conversationId) {
+      setSelectedConversationId(undefined);
+      setSelectedCharacter(null);
+    }
+  };
+
   return (
     <div className="flex h-screen bg-background">
       {/* 侧边栏 */}
@@ -56,6 +64,7 @@ export default function Home() {
         selectedConversationId={selectedConversationId}
         onConversationSelect={handleConversationSelect}
         onNewChat={handleNewChat}
+        onConversationDeleted={handleConversationDeleted}
       />
 
       {/* 主要内容区域 */}
