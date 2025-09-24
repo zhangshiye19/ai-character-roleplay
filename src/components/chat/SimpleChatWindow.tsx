@@ -21,17 +21,24 @@ interface Character {
 
 interface SimpleChatWindowProps {
   character: Character | null;
+  conversationId?: string;
+  onConversationCreated?: (conversationId: string) => void;
   className?: string;
 }
 
 export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
   character,
+  conversationId: propConversationId,
+  onConversationCreated,
   className,
 }) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [conversationId, setConversationId] = useState<string | undefined>();
+  const [conversationId, setConversationId] = useState<string | undefined>(
+    propConversationId
+  );
+  const [loadingConversation, setLoadingConversation] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // 滚动到底部
@@ -43,14 +50,65 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
     scrollToBottom();
   }, [messages]);
 
-  // 当角色改变时重置对话
+  // 加载现有对话
   useEffect(() => {
-    if (character) {
+    if (propConversationId) {
+      loadConversation(propConversationId);
+    } else {
+      // 重置对话
       setMessages([]);
       setConversationId(undefined);
       setError(null);
     }
-  }, [character?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [propConversationId]);
+
+  // 当角色改变时重置对话（仅在没有指定对话ID时）
+  useEffect(() => {
+    if (character && !propConversationId) {
+      setMessages([]);
+      setConversationId(undefined);
+      setError(null);
+    }
+  }, [character?.id, character, propConversationId]);
+
+  const loadConversation = async (convId: string) => {
+    setLoadingConversation(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/conversations/${convId}`);
+      if (response.ok) {
+        const data = await response.json();
+        const conversation = data.conversation;
+
+        // 设置消息
+        const formattedMessages =
+          conversation.messages?.map(
+            (msg: {
+              id: string;
+              content: string;
+              role: string;
+              createdAt: string;
+            }) => ({
+              id: msg.id,
+              content: msg.content,
+              role: msg.role as 'USER' | 'ASSISTANT',
+              createdAt: new Date(msg.createdAt),
+            })
+          ) || [];
+
+        setMessages(formattedMessages);
+        setConversationId(convId);
+      } else {
+        setError('加载对话失败');
+      }
+    } catch (error) {
+      console.error('Failed to load conversation:', error);
+      setError('加载对话失败');
+    } finally {
+      setLoadingConversation(false);
+    }
+  };
 
   const handleSendMessage = async (message: string) => {
     if (isLoading || !character) return;
@@ -88,6 +146,7 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
       // 更新对话ID
       if (!conversationId) {
         setConversationId(data.conversationId);
+        onConversationCreated?.(data.conversationId);
       }
 
       // 添加AI回复
@@ -113,7 +172,11 @@ export const SimpleChatWindow: React.FC<SimpleChatWindowProps> = ({
     <div className={cn('flex flex-col h-full', className)}>
       {/* 消息列表 */}
       <div className="flex-1 overflow-y-auto">
-        {messages.length === 0 && character ? (
+        {loadingConversation ? (
+          <div className="flex items-center justify-center h-full">
+            <Loading text="加载对话中..." />
+          </div>
+        ) : messages.length === 0 && character ? (
           <div className="flex items-center justify-center h-full text-center p-8">
             <div>
               <div className="h-16 w-16 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center mx-auto mb-4">

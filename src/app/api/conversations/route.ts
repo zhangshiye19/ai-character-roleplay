@@ -1,0 +1,33 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { conversationService } from '@/lib/db';
+
+export async function GET(request: NextRequest) {
+  try {
+    // 暂时使用固定的用户ID，实际项目中应该从认证中获取
+    const userId = 'default-user';
+
+    const conversations =
+      await conversationService.getUserConversations(userId);
+
+    // 生成对话标题（如果没有的话）
+    const conversationsWithTitles = conversations.map((conv) => ({
+      ...conv,
+      title:
+        conv.title ||
+        (conv.messages && conv.messages.length > 0
+          ? `与${conv.character.name}的对话`
+          : `新对话`),
+    }));
+
+    return NextResponse.json({
+      success: true,
+      conversations: conversationsWithTitles,
+    });
+  } catch (error) {
+    console.error('Failed to fetch conversations:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to fetch conversations' },
+      { status: 500 }
+    );
+  }
+}
