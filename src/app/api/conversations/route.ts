@@ -3,8 +3,21 @@ import { conversationService } from '@/lib/db';
 
 export async function GET(request: NextRequest) {
   try {
-    // 暂时使用固定的用户ID，实际项目中应该从认证中获取
-    const userId = 'default-user';
+    // 暂时使用固定的用户邮箱，实际项目中应该从认证中获取
+    // 先获取演示用户
+    const { prisma } = await import('@/lib/prisma');
+    const demoUser = await prisma.user.findUnique({
+      where: { email: 'demo@example.com' },
+    });
+
+    if (!demoUser) {
+      return NextResponse.json({
+        success: true,
+        conversations: [],
+      });
+    }
+
+    const userId = demoUser.id;
 
     const conversations =
       await conversationService.getUserConversations(userId);

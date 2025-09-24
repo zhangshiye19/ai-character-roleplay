@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { CharacterSelector } from '@/components/chat/CharacterSelector';
 import { SimpleChatWindow } from '@/components/chat/SimpleChatWindow';
-import { ChatSidebar } from '@/components/chat/ChatSidebar';
+import { ChatSidebar, ChatSidebarRef } from '@/components/chat/ChatSidebar';
 
 interface Character {
   id: string;
@@ -20,24 +20,39 @@ export default function Home() {
   const [selectedConversationId, setSelectedConversationId] = useState<
     string | undefined
   >();
+  const sidebarRef = useRef<ChatSidebarRef>(null);
 
   const handleNewChat = () => {
     setSelectedConversationId(undefined);
   };
 
-  const handleConversationSelect = (conversationId: string) => {
+  const handleConversationSelect = async (conversationId: string) => {
     setSelectedConversationId(conversationId);
+
+    // 获取对话信息来设置角色
+    try {
+      const response = await fetch(`/api/conversations/${conversationId}`);
+      if (response.ok) {
+        const data = await response.json();
+        const conversation = data.conversation;
+        setSelectedCharacter(conversation.character);
+      }
+    } catch (error) {
+      console.error('Failed to load conversation character:', error);
+    }
   };
 
   const handleConversationCreated = (conversationId: string) => {
     setSelectedConversationId(conversationId);
-    // 可以在这里刷新侧边栏的对话列表
+    // 刷新侧边栏的对话列表
+    sidebarRef.current?.refreshConversations();
   };
 
   return (
     <div className="flex h-screen bg-background">
       {/* 侧边栏 */}
       <ChatSidebar
+        ref={sidebarRef}
         selectedConversationId={selectedConversationId}
         onConversationSelect={handleConversationSelect}
         onNewChat={handleNewChat}
